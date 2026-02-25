@@ -70,16 +70,17 @@ export async function POST(request: NextRequest) {
     await supabase.from("recent_shares").insert({
       message_id: data.id,
     })
-    // Ignore errors for recent_shares - it's not critical
 
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin
     const shareUrl = `${appUrl}/m/${data.id}`
 
-    return NextResponse.json({
+    const response = {
       id: data.id,
       url: shareUrl,
       expiresAt: data.expires_at,
-    })
+    }
+
+    return NextResponse.json(response)
   } catch (error: any) {
     return NextResponse.json(
       {

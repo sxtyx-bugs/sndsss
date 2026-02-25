@@ -1,18 +1,23 @@
 export async function createShare(data: { originalContent: string; expiresAt: string }) {
-  const response = await fetch("/api/shares", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(data),
-  })
+  try {
+    const response = await fetch("/api/shares", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(data),
+    })
 
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ error: "Unknown error" }))
-    throw new Error(error.error || `Failed to create share: ${response.status}`)
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({ error: "Unknown error" }))
+      throw new Error(error.error || `Failed to create share: ${response.status}`)
+    }
+
+    const result = await response.json()
+    return result
+  } catch (error) {
+    throw error
   }
-
-  return response.json()
 }
 
 export async function getShare(id: string) {

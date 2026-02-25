@@ -18,63 +18,66 @@ export function RecentShares() {
   const router = useRouter()
 
   useEffect(() => {
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
-    const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-
-    if (!supabaseUrl || !supabaseKey) {
-      console.error("[v0] Supabase credentials not found")
-      setIsLoading(false)
-      return
-    }
-
-    const supabase = createBrowserClient(supabaseUrl, supabaseKey)
-
     const fetchRecentShares = async () => {
-      const { data, error } = await supabase
-        .from("recent_shares")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .limit(5)
+      try {
+        const response = await fetch("/api/shares/recent")
 
-      if (error) {
-        console.error("[v0] Error fetching recent shares:", error)
+        const contentType = response.headers.get("content-type")
+        if (!contentType || !contentType.includes("application/json")) {
+          throw new Error("Invalid response format")
+        }
+
+        const data = await response.json()
+
+        if (!response.ok) {
+          throw new Error(data.error || `HTTP error! status: ${response.status}`)
+        }
+
+        setRecentShares(data.shares || [])
+      } catch (error) {
         setRecentShares([])
-      } else {
-        setRecentShares(data || [])
+      } finally {
+        setIsLoading(false)
       }
-      setIsLoading(false)
     }
 
     fetchRecentShares()
 
-    const channel = supabase
-      .channel("recent-shares-changes")
-      .on(
-        "postgres_changes",
-        {
-          event: "INSERT",
-          schema: "public",
-          table: "recent_shares",
-        },
-        (payload) => {
-          setRecentShares((prev) => [payload.new as RecentShare, ...prev].slice(0, 5))
-        },
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "DELETE",
-          schema: "public",
-          table: "recent_shares",
-        },
-        (payload) => {
-          setRecentShares((prev) => prev.filter((share) => share.id !== payload.old.id))
-        },
-      )
-      .subscribe()
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+    const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
-    return () => {
-      supabase.removeChannel(channel)
+    if (supabaseUrl && supabaseKey) {
+      const supabase = createBrowserClient(supabaseUrl, supabaseKey)
+
+      const channel = supabase
+        .channel("recent-shares-changes")
+        .on(
+          "postgres_changes",
+          {
+            event: "INSERT",
+            schema: "public",
+            table: "recent_shares",
+          },
+          (payload) => {
+            setRecentShares((prev) => [payload.new as RecentShare, ...prev].slice(0, 5))
+          },
+        )
+        .on(
+          "postgres_changes",
+          {
+            event: "DELETE",
+            schema: "public",
+            table: "recent_shares",
+          },
+          (payload) => {
+            setRecentShares((prev) => prev.filter((share) => share.id !== payload.old.id))
+          },
+        )
+        .subscribe()
+
+      return () => {
+        supabase.removeChannel(channel)
+      }
     }
   }, [])
 
